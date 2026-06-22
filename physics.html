@@ -1,0 +1,788 @@
+<!DOCTYPE html><html lang="en"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultimate Interactive Physics Universe</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+            background-color: #05050a; font-family: sans-serif; user-select: none;
+        }
+        
+        /* Menu Toggle Button */
+        #menu-toggle {
+            position: absolute; top: 15px; left: 15px; width: 42px; height: 42px;
+            background: rgba(15, 15, 25, 0.92); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%; color: #fff; font-size: 20px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; z-index: 100;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5); transition: all 0.2s ease;
+        }
+        #menu-toggle:hover { background: rgba(255, 255, 255, 0.15); border-color: #00ffcc; color: #00ffcc; }
+
+        /* Master Control Panel & Custom Scrollbars */
+        #control-panel {
+            position: absolute; top: 75px; left: 15px;
+            background: rgba(15, 15, 25, 0.92); padding: 12px; border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6); display: none; flex-direction: column; gap: 8px;
+            align-items: flex-start; border: 1px solid rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(10px); z-index: 95; max-height: 80vh; overflow-y: auto; width: auto;
+        }
+        #control-panel::-webkit-scrollbar, .color-grid::-webkit-scrollbar, .custom-hex-grid::-webkit-scrollbar { 
+            width: 4px; 
+        }
+        #control-panel::-webkit-scrollbar-thumb, .color-grid::-webkit-scrollbar-thumb, .custom-hex-grid::-webkit-scrollbar-thumb { 
+            background: rgba(255, 255, 255, 0.2); 
+            border-radius: 2px; 
+        }
+        #control-panel::-webkit-scrollbar-track, .color-grid::-webkit-scrollbar-track, .custom-hex-grid::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.05); padding: 8px 14px;
+            border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 11px;
+            transition: all 0.2s ease; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
+            width: 100%; box-sizing: border-box;
+        }
+        .btn:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
+        .btn.active { background: #00ffcc; color: #05050a; border-color: #00ffcc; box-shadow: 0 0 12px rgba(0, 255, 204, 0.4); }
+
+        #mode-whirlpool.active { background: linear-gradient(45deg, #0055ff, #00ffaa); color: #000; border-color: #00ffaa; }
+        #mode-solid.active { background: #ffaa00; color: #000; border-color: #ffaa00; }
+        #mode-wind.active { background: #a855f7; color: #fff; border-color: #a855f7; }
+        #mode-portal.active { background: linear-gradient(45deg, #00ffff, #ff00ff); color: #000; border-color: #fff; }
+        #mode-audio.active { background: #ff007b; color: #fff; border-color: #ff007b; }
+
+        .panel-row { display: flex; align-items: center; gap: 4px; width: 100%; }
+        .checkbox-container { display: flex; align-items: center; gap: 4px; color: #fff; font-size: 11px; cursor: pointer; padding: 0 4px; }
+        .draw-check { accent-color: #00ffcc; cursor: pointer; transform: scale(1.1); }
+
+        /* Floating Dropdown Menus relative to panel */
+        .sub-menu {
+            background: rgba(10, 10, 18, 0.95); border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 15px; border-radius: 12px; display: none; color: #fff; width: 220px; box-sizing: border-box; margin-top: 2px;
+        }
+        #custom-menu { width: 240px; }
+        
+        #items-menu select, #items-menu input[type="range"] {
+            width: 100%; background: #222; color: #fff; border: 1px solid #444; padding: 5px; border-radius: 4px; margin-top: 5px; margin-bottom: 10px;
+        }
+
+        .menu-section { margin-bottom: 12px; width: 100%; }
+        .menu-title { font-size: 12px; font-weight: bold; color: #00ffcc; margin-bottom: 6px; text-transform: uppercase; display: block; }
+        
+        .color-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; max-height: 110px; overflow-y: auto; padding-right: 4px; }
+        .custom-hex-grid { display: grid; grid-template-columns: 1fr; gap: 4px; max-height: 80px; overflow-y: auto; padding-right: 4px; }
+        .color-item { display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; }
+        .custom-hex-item { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.05); padding: 4px 6px; border-radius: 4px; font-size: 11px; }
+        
+        .hex-input-row { display: flex; gap: 4px; margin-top: 8px; width: 100%; }
+        .hex-input-row input { background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 5px; border-radius: 4px; font-size: 11px; flex-grow: 1; min-width: 0; }
+        .hex-input-row button { background: #7000ff; border: none; color: #fff; padding: 5px 8px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: bold; white-space: nowrap; }
+
+        /* Bottom Size UI */
+        #zoom-container {
+            position: absolute; bottom: 25px; left: 25px; background: rgba(15, 15, 25, 0.85);
+            padding: 10px 18px; border-radius: 30px; border: 1px solid rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(6px); display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 10;
+        }
+        #zoom-container label { color: rgba(255, 255, 255, 0.6); font-size: 11px; font-weight: bold; text-transform: uppercase; }
+        #zoom-slider { -webkit-appearance: none; appearance: none; width: 100px; height: 4px; background: rgba(255, 255, 255, 0.15); border-radius: 2px; outline: none; }
+        #zoom-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #00ffcc; cursor: pointer; }
+        #zoom-value { color: #00ffcc; font-size: 12px; font-family: monospace; font-weight: bold; }
+
+        #overlay-message {
+            position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
+            color: #fff; font-size: 24px; font-weight: bold; text-align: center; pointer-events: none; z-index: 20;
+            background: rgba(5, 5, 10, 0.9); padding: 15px 30px; border-radius: 12px; display: none;
+        }
+    </style>
+</head>
+<body>
+    <button id="menu-toggle" onclick="toggleMainMenu()">☰</button>
+
+    <div id="control-panel">
+        <div class="panel-row">
+            <button id="mode-items" class="btn" onclick="toggleSubMenu('items-menu')">🪐 Items ▼</button>
+            <label class="checkbox-container" title="Toggle Spawning Mode"><input type="checkbox" id="draw-items" class="draw-check">✓</label>
+        </div>
+        <div id="items-menu" class="sub-menu">
+            <label style="font-weight:bold; color:#00ffcc; font-size:11px;">SELECT CELESTIAL ITEM:</label>
+            <select id="celestial-select" onchange="handleCelestialSelect()">
+                <option value="Mercury">Mercury</option>
+                <option value="Venus">Venus</option>
+                <option value="Earth">Earth</option>
+                <option value="Mars">Mars</option>
+                <option value="Jupiter">Jupiter</option>
+                <option value="Saturn">Saturn</option>
+                <option value="Uranus">Uranus</option>
+                <option value="Neptune">Neptune</option>
+                <option value="Pluto">Pluto</option>
+                <option value="Asteroid">Custom Asteroid</option>
+            </select>
+            <div id="asteroid-size-box" style="display:none; margin-top:5px;">
+                <label style="font-size:11px;">Asteroid Size Radius:</label>
+                <input type="range" id="asteroid-radius" min="10" max="80" value="25">
+            </div>
+            <p style="font-size:10px; color:rgba(255,255,255,0.5); margin:5px 0 0 0;">Check '✓' and click on canvas to spawn!</p>
+        </div>
+
+        <button id="mode-direction" class="btn active" onclick="toggleDirection()">Direction: Attract</button>
+        <button id="mode-orbit" class="btn" onclick="toggleOrbit()">Orbit: OFF</button>
+        <button id="mode-whirlpool" class="btn" onclick="toggleWhirlpool()">Whirlpool: OFF</button>
+        <button id="mode-solid" class="btn" onclick="toggleSolid()">Ghost Particles</button>
+                
+        <div class="panel-row">
+            <button id="mode-wind" class="btn" onclick="toggleWind()">💨 Wind: OFF</button>
+            <label class="checkbox-container"><input type="checkbox" id="show-wind" checked>👁️</label>
+            <button class="btn" style="width: auto; padding: 8px 10px;" onclick="clearWindChannels()">✕</button>
+        </div>
+
+        <div class="panel-row">
+            <button id="mode-portal" class="btn" onclick="togglePortal()">🌀 Portal: OFF</button>
+            <button class="btn" style="width: auto; padding: 8px 10px;" onclick="clearPortals()">✕</button>
+        </div>
+
+        <button id="mode-audio" class="btn" onclick="toggleAudio()">🎵 Dance/Pulse: OFF</button>
+        <button id="mode-trails" class="btn" onclick="toggleTrails()">Dark Trails: OFF</button>
+        <button id="mode-friction" class="btn" onclick="toggleFriction()">Friction: Smooth</button>
+        <button id="mode-spray" class="btn" onclick="toggleSpray()">Spray: OFF</button>
+        
+        <button class="btn" onclick="toggleSubMenu('custom-menu')">🎨 Colors ▼</button>
+        <div id="custom-menu" class="sub-menu">
+            <div class="menu-section" style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="menu-title" style="margin:0;">Custom Engine</span>
+                <label class="color-item"><input type="checkbox" id="toggle-custom-colors" onchange="updateColorsAndSave()"> Active</label>
+            </div>
+            <div class="menu-section">
+                <div class="color-grid" id="color-checkbox-grid"></div>
+            </div>
+            <div class="menu-section">
+                <span style="font-size:10px; color:#00ffcc; display:block; margin-bottom:4px;">CUSTOM HEX LIST:</span>
+                <div class="custom-hex-grid" id="custom-hex-container"></div>
+                <div class="hex-input-row">
+                    <input type="text" id="hex-field" placeholder="#ff00aa" maxlength="7">
+                    <button onclick="addCustomHexColor()">Add</button>
+                </div>
+            </div>
+            <hr style="border:0; border-top:1px solid rgba(255,255,255,0.08); margin:8px 0;">
+            <button class="btn" style="justify-content:center; background:rgba(255,50,100,0.15); color:#ff5588;" onclick="resetSprayArray()">Reset Particles</button>
+        </div>
+
+        <button id="blackhole-btn" class="btn" style="background: linear-gradient(45deg, #7000ff, #ff0055); color: #fff;" onclick="startBlackHoleSequence()">💥 Black Hole</button>
+    </div>
+
+    <div id="zoom-container">
+        <label for="zoom-slider">Canvas Size</label>
+        <input type="range" id="zoom-slider" min="25" max="100" value="100" oninput="handleZoomChange(this.value)">
+        <span id="zoom-value">100%</span>
+    </div>
+
+    <div id="overlay-message"></div>
+    <canvas id="physicsCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('physicsCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let currentZoom = 1.0; 
+        const baseDensity = 500; 
+        let particleArray = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            adjustParticleDensity();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        let isAntiGravity = false, orbitMode = false, whirlpoolMode = false, neonTrails = false, zeroFriction = false, sprayMode = false;
+        let solidParticles = false;
+        let audioMode = false; 
+
+        let planetsArray = [];
+        let windVectors = []; 
+        let portals = [];     
+        
+        let audioIntensity = 0;
+        let audioTimer = 0;
+
+        let bhEventState = "inactive", bhX = null, bhY = null, bhTimer = 0, bhRadius = 0;
+        let lastDetonationTime = 0; 
+        const overlay = document.getElementById('overlay-message');
+
+        const defaultColors = ["Red", "Yellow", "Blue", "Green", "Cyan", "Magenta", "Orange", "Purple", "White"];
+        const cssColorMap = { "Red": "#ff0000", "Yellow": "#ffff00", "Blue": "#0000ff", "Green": "#00ff00", "Cyan": "#00ffff", "Magenta": "#ff00ff", "Orange": "#ff9900", "Purple": "#800080", "White": "#ffffff" };
+        let customHexList = [];
+
+        let interactiveTimer = 0;
+        let whirlpoolPickedParticles = new Set();
+
+        function toggleMainMenu() {
+            let cp = document.getElementById('control-panel');
+            if (cp.style.display === 'flex') {
+                cp.style.display = 'none';
+                document.querySelectorAll('.sub-menu').forEach(m => m.style.display = 'none');
+            } else {
+                cp.style.display = 'flex';
+            }
+        }
+
+        function blendToColor(targetColor, progress) {
+            if (progress <= 0) return "#ffffff";
+            if (progress >= 1) return targetColor;
+
+            let canvasColor = targetColor;
+            if (!canvasColor.startsWith('#')) {
+                ctx.fillStyle = canvasColor;
+                ctx.fillRect(0,0,1,1);
+                let d = ctx.getImageData(0,0,1,1).data;
+                canvasColor = "#" + ((1 << 24) + (d[0] << 16) + (d[1] << 8) + d[2]).toString(16).slice(1);
+            }
+
+            let r = parseInt(canvasColor.slice(1, 3), 16);
+            let g = parseInt(canvasColor.slice(3, 5), 16);
+            let b = parseInt(canvasColor.slice(5, 7), 16);
+
+            let finalR = Math.round(255 + (r - 255) * progress);
+            let finalG = Math.round(255 + (g - 255) * progress);
+            let finalB = Math.round(255 + (b - 255) * progress);
+
+            return `rgb(${finalR}, ${finalG}, ${finalB})`;
+        }
+
+        class Particle {
+            constructor(startX = null, startY = null) {
+                let zoomMod = (audioMode) ? currentZoom * (1 + audioIntensity * 0.12) : currentZoom;
+                let sWidth = canvas.width / zoomMod, sHeight = canvas.height / zoomMod;
+                let lOffset = (canvas.width - sWidth) / 2, tOffset = (canvas.height - sHeight) / 2;
+                this.x = startX !== null ? startX : Math.random() * sWidth + lOffset;
+                this.y = startY !== null ? startY : Math.random() * sHeight + tOffset;
+                this.vx = (Math.random() - 0.5) * 1.6; this.vy = (Math.random() - 0.5) * 1.6;
+                this.px = this.x; this.py = this.y;
+                this.radius = Math.random() * 2 + 1.2;
+                this.baseColor = `hsl(${Math.random() * 40 + 190}, 85%, 60%)`;
+                this.targetColor = this.baseColor;
+                this.displayColor = this.baseColor;
+                this.assignCustomColor();
+                this.friction = zeroFriction ? 1.0 : 0.98;
+                this.orbitSloppinessX = (Math.random() - 0.5) * 22;
+                this.orbitSloppinessY = (Math.random() - 0.5) * 22;
+                this.isCapturedBySingularity = false;
+                this.whiteFlashActive = false;
+                
+                this.shakeOffsetSeedX = Math.random() * 100;
+                this.shakeOffsetSeedY = Math.random() * 100;
+            }
+
+            assignCustomColor() {
+                let pool = getActiveColorPool();
+                this.targetColor = pool ? pool[Math.floor(Math.random() * pool.length)] : this.baseColor;
+                this.displayColor = this.targetColor;
+            }
+
+            update() {
+                this.px = this.x; this.py = this.y;
+                this.x += this.vx; this.y += this.vy;
+                this.vx *= this.friction; this.vy *= this.friction;
+
+                if (this.whiteFlashActive) {
+                    let elapsed = bhTimer - lastDetonationTime; 
+                    if (bhEventState === "inactive" && elapsed > 0) {
+                        let progress = Math.min(1, elapsed / 180);
+                        this.displayColor = blendToColor(this.targetColor, progress);
+                        if (progress >= 1) this.whiteFlashActive = false;
+                    }
+                }
+
+                let zoomMod = (audioMode) ? currentZoom * (1 + audioIntensity * 0.12) : currentZoom;
+                let sWidth = canvas.width / zoomMod, sHeight = canvas.height / zoomMod;
+                let lBound = (canvas.width - sWidth) / 2, rBound = lBound + sWidth;
+                let tBound = (canvas.height - sHeight) / 2, bBound = tBound + sHeight;
+
+                if (this.x < lBound || this.x > rBound) { this.vx *= -1; this.x = Math.max(lBound, Math.min(this.x, rBound)); }
+                if (this.y < tBound || this.y > bBound) { this.vy *= -1; this.y = Math.max(tBound, Math.min(this.y, bBound)); }
+
+                planetsArray.forEach(p => {
+                    if (p.isCapturedBySingularity) return;
+                    let dx = p.x - this.x, dy = p.y - this.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy) || 1;
+                    if (dist < p.radius + this.radius) {
+                        let nx = dx / dist, ny = dy / dist;
+                        let dot = this.vx * nx + this.vy * ny;
+                        this.vx -= 2 * dot * nx; this.vy -= 2 * dot * ny;
+                    } else {
+                        this.vx += (dx / dist) * (p.mass / (dist * dist));
+                        this.vy += (dy / dist) * (p.mass / (dist * dist));
+                    }
+                });
+
+                windVectors.forEach(v => {
+                    let dx = this.x - v.x, dy = this.y - v.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy) || 1;
+                    if (dist < 50) {
+                        let effect = (50 - dist) / 50;
+                        this.vx += v.vx * effect * 0.15; this.vy += v.vy * effect * 0.15;
+                    }
+                });
+
+                if (portals.length === 2) {
+                    let pA = portals[0], pB = portals[1];
+                    let dxA = this.x - pA.x, dyA = this.y - pA.y; let distA = Math.sqrt(dxA*dxA + dyA*dyA);
+                    if (distA < pA.radius) { this.x = pB.x + (dxA/(distA||1))*(pB.radius+4); this.y = pB.y + (dyA/(distA||1))*(pB.radius+4); return; }
+                    let dxB = this.x - pB.x, dyB = this.y - pB.y; let distB = Math.sqrt(dxB*dxB + dyB*dyB);
+                    if (distB < pB.radius) { this.x = pA.x + (dxB/(distB||1))*(pA.radius+4); this.y = pA.y + (dyB/(distB||1))*(pA.radius+4); }
+                }
+
+                if (solidParticles) {
+                    for (let i = 0; i < particleArray.length; i++) {
+                        let other = particleArray[i]; if (other === this || other.isCapturedBySingularity) continue;
+                        let dx = other.x - this.x, dy = other.y - this.y;
+                        let dist = Math.sqrt(dx*dx + dy*dy) || 1; let minDist = this.radius + other.radius;
+                        if (dist < minDist) {
+                            let overlap = minDist - dist; let nx = dx / dist, ny = dy / dist;
+                            this.x -= nx * overlap * 0.5; this.y -= ny * overlap * 0.5;
+                            other.x += nx * overlap * 0.5; other.y += ny * overlap * 0.5;
+                            let kx = this.vx - other.vx, ky = this.vy - other.vy; let p = 2 * (nx * kx + ny * ky) / 2;
+                            this.vx -= p * nx; this.vy -= p * ny; other.vx += p * nx; other.vy += p * ny;
+                        }
+                    }
+                }
+
+                if (bhEventState === "active") {
+                    let dx = bhX - this.x, dy = bhY - this.y; let dist = Math.sqrt(dx*dx + dy*dy) || 1;
+                    
+                    if (this.isCapturedBySingularity) {
+                        let severity = Math.min(45, (bhTimer / 300) * 40);
+
+                        let globalShakeX = Math.sin(bhTimer * 0.45) * (severity * 0.4);
+                        let globalShakeY = Math.cos(bhTimer * 0.45) * (severity * 0.4);
+
+                        let individualShakeX = (Math.sin(bhTimer * 1.2 + this.shakeOffsetSeedX) * severity * 0.5) + (Math.random() - 0.5) * (severity * 0.3);
+                        let individualShakeY = (Math.cos(bhTimer * 1.2 + this.shakeOffsetSeedY) * severity * 0.5) + (Math.random() - 0.5) * (severity * 0.3);
+
+                        this.x = bhX + globalShakeX + individualShakeX;
+                        this.y = bhY + globalShakeY + individualShakeY;
+                        this.vx = 0; this.vy = 0;
+                    } else {
+                        this.vx += (dx / dist) * ((bhTimer/1800)*4); this.vy += (dy / dist) * ((bhTimer/1800)*4);
+                        if (dist < bhRadius + 2) {
+                            this.isCapturedBySingularity = true;
+                        }
+                    }
+                } 
+                else if (mouse.x !== null && mouse.isDown && !sprayMode && !document.getElementById('mode-wind').classList.contains('active') && !document.getElementById('mode-portal').classList.contains('active') && !document.getElementById('draw-items').checked) {
+                    let dx = this.x - mouse.x, dy = this.y - mouse.y; let dist = Math.sqrt(dx*dx + dy*dy) || 1;
+                    
+                    if (whirlpoolMode) {
+                        if (dist < mouse.radius) {
+                            if (!whirlpoolPickedParticles.has(this)) {
+                                if (whirlpoolPickedParticles.size > 0) {
+                                    let bounceAngle = Math.atan2(dy, dx);
+                                    this.vx = Math.cos(bounceAngle) * 12;
+                                    this.vy = Math.sin(bounceAngle) * 12;
+                                    whirlpoolPickedParticles.forEach(p => {
+                                        p.vx -= Math.cos(bounceAngle) * 0.5;
+                                        p.vy -= Math.sin(bounceAngle) * 0.5;
+                                    });
+                                    return;
+                                } else {
+                                    whirlpoolPickedParticles.add(this);
+                                }
+                            }
+                            
+                            let orbitRadius = 110;
+                            let angle = Math.atan2(dy, dx) + 0.07;
+                            let targetX = mouse.x + Math.cos(angle) * orbitRadius + this.orbitSloppinessX;
+                            let targetY = mouse.y + Math.sin(angle) * orbitRadius + this.orbitSloppinessY;
+                            this.vx = (targetX - this.x) * 0.25;
+                            this.vy = (targetY - this.y) * 0.25;
+                        }
+                    } 
+                    else if (orbitMode) {
+                        if (dist < mouse.radius) {
+                            if (interactiveTimer < 60) { 
+                                let orbitRadius = 130; 
+                                let angle = Math.atan2(dy, dx) + 0.08;
+                                let targetX = mouse.x + Math.cos(angle) * orbitRadius + this.orbitSloppinessX;
+                                let targetY = mouse.y + Math.sin(angle) * orbitRadius + this.orbitSloppinessY;
+                                this.vx = (targetX - this.x) * 0.25;
+                                this.vy = (targetY - this.y) * 0.25;
+                            }
+                        }
+                    } 
+                    else if (dist < mouse.radius) {
+                        let force = (mouse.radius - dist) / mouse.radius;
+                        this.vx += (dx / dist) * force * (isAntiGravity ? 0.6 : -0.6); this.vy += (dy / dist) * force * (isAntiGravity ? 0.6 : -0.6);
+                    }
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                let r = (audioMode) ? this.radius * (1 + audioIntensity * 3.0) : this.radius;
+                if (neonTrails) {
+                    ctx.moveTo(this.px, this.py); ctx.lineTo(this.x, this.y);
+                    ctx.lineWidth = r * 1.5; ctx.strokeStyle = this.displayColor; ctx.stroke();
+                } else {
+                    ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = this.displayColor; ctx.fill();
+                }
+            }
+        }
+
+        function initColorMenu() {
+            const grid = document.getElementById('color-checkbox-grid');
+            let savedChecks = JSON.parse(localStorage.getItem('sandbox_checked_colors')) || {};
+            customHexList = JSON.parse(localStorage.getItem('sandbox_custom_hexes')) || [];
+            document.getElementById('toggle-custom-colors').checked = JSON.parse(localStorage.getItem('sandbox_custom_active')) || false;
+
+            grid.innerHTML = '';
+            defaultColors.forEach(color => {
+                grid.innerHTML += `
+                    <label class="color-item"><input type="checkbox" class="color-check-node" data-name="${color}" data-color="${cssColorMap[color]}" ${savedChecks[color] ? 'checked' : ''} onchange="updateColorsAndSave()"> ${color}</label>
+                `;
+            });
+            renderCustomHexContainers();
+        }
+
+        function renderCustomHexContainers() {
+            const container = document.getElementById('custom-hex-container');
+            container.innerHTML = '';
+            customHexList.forEach((hex, idx) => {
+                container.innerHTML += `
+                    <div class="custom-hex-item">
+                        <label class="color-item" style="color:${hex};"><input type="checkbox" class="custom-hex-check-node" data-color="${hex}" checked onchange="updateColorsAndSave()"> ${hex}</label>
+                        <button style="background:none; border:none; color:rgba(255,255,255,0.4); cursor:pointer;" onclick="deleteCustomHexColor(${idx})">✕</button>
+                    </div>`;
+            });
+        }
+
+        function addCustomHexColor() {
+            const field = document.getElementById('hex-field');
+            let val = field.value.trim(); if (!val) return;
+            if (!val.startsWith('#')) val = '#' + val;
+            if (/^#[0-9A-F]{6}$/i.test(val)) {
+                if (!customHexList.includes(val)) { customHexList.push(val); renderCustomHexContainers(); updateColorsAndSave(); }
+            }
+            field.value = '';
+        }
+
+        function deleteCustomHexColor(idx) { customHexList.splice(idx, 1); renderCustomHexContainers(); updateColorsAndSave(); }
+
+        function updateColorsAndSave() {
+            let checks = {};
+            document.querySelectorAll('.color-check-node').forEach(node => { checks[node.parentNode.textContent.trim()] = node.checked; });
+            localStorage.setItem('sandbox_checked_colors', JSON.stringify(checks));
+            localStorage.setItem('sandbox_custom_hexes', JSON.stringify(customHexList));
+            localStorage.setItem('sandbox_custom_active', JSON.stringify(document.getElementById('toggle-custom-colors').checked));
+            particleArray.forEach(p => p.assignCustomColor());
+        }
+
+        function getActiveColorPool() {
+            if (!document.getElementById('toggle-custom-colors').checked) return null;
+            let activePool = [];
+            document.querySelectorAll('.color-check-node:checked').forEach(node => activePool.push(node.dataset.color));
+            document.querySelectorAll('.custom-hex-check-node:checked').forEach(node => activePool.push(node.dataset.color));
+            return activePool.length > 0 ? activePool : null;
+        }
+
+        function toggleSubMenu(menuId) {
+            let menu = document.getElementById(menuId);
+            let currentState = menu.style.display;
+            document.querySelectorAll('.sub-menu').forEach(m => { if(m.id !== menuId) m.style.display = 'none'; });
+            menu.style.display = currentState === 'block' ? 'none' : 'block';
+            if (menuId === 'items-menu') {
+                document.getElementById('draw-items').checked = (menu.style.display === 'block');
+            }
+        }
+
+        function handleCelestialSelect() {
+            let type = document.getElementById('celestial-select').value;
+            document.getElementById('asteroid-size-box').style.display = (type === 'Asteroid') ? 'block' : 'none';
+        }
+
+        function handleZoomChange(val) {
+            document.getElementById('zoom-value').innerText = val + "%";
+            currentZoom = parseInt(val) / 100;
+            adjustParticleDensity();
+        }
+
+        function adjustParticleDensity() {
+            let targetCount = Math.floor(baseDensity / (currentZoom * currentZoom));
+            while (particleArray.length < targetCount) particleArray.push(new Particle());
+            if (particleArray.length > targetCount && !mouse.isDown) particleArray.splice(targetCount);
+        }
+
+        function toggleDirection() {
+            isAntiGravity = !isAntiGravity;
+            document.getElementById('mode-direction').innerText = isAntiGravity ? "Direction: Repel" : "Direction: Attract";
+            document.getElementById('mode-direction').classList.toggle('active', !isAntiGravity);
+        }
+        
+        function toggleOrbit() { 
+            orbitMode = !orbitMode; 
+            if (orbitMode) whirlpoolMode = false; 
+            document.getElementById('mode-orbit').innerText = orbitMode ? "Orbit: ON" : "Orbit: OFF";
+            document.getElementById('mode-whirlpool').innerText = "Whirlpool: OFF";
+            document.getElementById('mode-orbit').classList.toggle('active', orbitMode); 
+            document.getElementById('mode-whirlpool').classList.remove('active'); 
+        }
+        
+        function toggleWhirlpool() { 
+            whirlpoolMode = !whirlpoolMode; 
+            if (whirlpoolMode) orbitMode = false; 
+            document.getElementById('mode-whirlpool').innerText = whirlpoolMode ? "Whirlpool: ON" : "Whirlpool: OFF";
+            document.getElementById('mode-orbit').innerText = "Orbit: OFF";
+            document.getElementById('mode-whirlpool').classList.toggle('active', whirlpoolMode); 
+            document.getElementById('mode-orbit').classList.remove('active'); 
+        }
+        
+        function toggleSolid() { solidParticles = !solidParticles; let btn = document.getElementById('mode-solid'); btn.innerText = solidParticles ? "Solid Particles" : "Ghost Particles"; btn.classList.toggle('active', solidParticles); }
+        
+        function toggleWind() { 
+            let isActive = document.getElementById('mode-wind').classList.toggle('active');
+            document.getElementById('mode-wind').innerText = isActive ? "Wind: ON" : "Wind: OFF"; 
+            if (isActive) {
+                document.getElementById('mode-portal').classList.remove('active');
+                document.getElementById('mode-portal').innerText = "Portal: OFF";
+            }
+        }
+        clearWindChannels = () => windVectors = [];
+
+        function togglePortal() { 
+            let isActive = document.getElementById('mode-portal').classList.toggle('active');
+            document.getElementById('mode-portal').innerText = isActive ? "Portal: Draw" : "Portal: OFF"; 
+            if (isActive) {
+                document.getElementById('mode-wind').classList.remove('active');
+                document.getElementById('mode-wind').innerText = "Wind: OFF";
+            }
+        }
+        clearPortals = () => portals = [];
+
+        function toggleAudio() { audioMode = !audioMode; document.getElementById('mode-audio').innerText = audioMode ? "🎵 Dance/Pulse: ON" : "🎵 Dance/Pulse: OFF"; document.getElementById('mode-audio').classList.toggle('active', audioMode); }
+        function toggleTrails() { neonTrails = !neonTrails; document.getElementById('mode-trails').classList.toggle('active', neonTrails); }
+        function toggleFriction() { zeroFriction = !zeroFriction; document.getElementById('mode-friction').innerText = zeroFriction ? "Friction: Chaos" : "Friction: Smooth"; particleArray.forEach(p => p.friction = zeroFriction ? 1.0 : 0.98); }
+        function toggleSpray() { sprayMode = !sprayMode; document.getElementById('mode-spray').classList.toggle('active', sprayMode); }
+        function resetSprayArray() { adjustParticleDensity(); }
+
+        const mouse = { x: null, y: null, isDown: false, radius: 180 };
+
+        function getVirtualMousePos(e) {
+            let zoomMod = (audioMode) ? currentZoom * (1 + audioIntensity * 0.12) : currentZoom;
+            return {
+                x: (e.clientX - canvas.width / 2) / zoomMod + canvas.width / 2,
+                y: (e.clientY - canvas.height / 2) / zoomMod + canvas.height / 2
+            };
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            let vPos = getVirtualMousePos(e);
+            let windActive = document.getElementById('mode-wind').classList.contains('active');
+            if (windActive && mouse.isDown && !e.target.closest('#control-panel') && !e.target.closest('.sub-menu') && !e.target.closest('#zoom-container') && !e.target.closest('#menu-toggle')) {
+                windVectors.push({ x: vPos.x, y: vPos.y, vx: (vPos.x - mouse.x) * 0.3, vy: (vPos.y - mouse.y) * 0.3 });
+            }
+            mouse.x = vPos.x; mouse.y = vPos.y;
+            if (sprayMode && mouse.isDown && bhEventState === "inactive" && !e.target.closest('#control-panel') && !e.target.closest('.sub-menu') && !e.target.closest('#zoom-container') && !e.target.closest('#menu-toggle')) {
+                for (let i = 0; i < 6; i++) particleArray.push(new Particle(mouse.x, mouse.y));
+            }
+        });
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.target.closest('#control-panel') || e.target.closest('.sub-menu') || e.target.closest('#zoom-container') || e.target.closest('#menu-toggle')) return;
+            let vPos = getVirtualMousePos(e);
+            mouse.x = vPos.x; mouse.y = vPos.y;
+
+            if (bhEventState === "waiting_placement") {
+                bhX = mouse.x; bhY = mouse.y; bhEventState = "active"; bhTimer = 0; bhRadius = 0;
+                overlay.style.display = "none"; return;
+            }
+
+            for(let i = portals.length - 1; i >= 0; i--) {
+                let dx = mouse.x - portals[i].x;
+                let dy = mouse.y - portals[i].y;
+                if(Math.sqrt(dx*dx + dy*dy) < portals[i].radius) {
+                    portals.splice(i, 1);
+                    return;
+                }
+            }
+
+            if (document.getElementById('mode-portal').classList.contains('active')) {
+                if (portals.length >= 2) portals = [];
+                portals.push({ x: mouse.x, y: mouse.y, radius: 24 });
+                return;
+            }
+
+            if (document.getElementById('draw-items').checked) {
+                let type = document.getElementById('celestial-select').value;
+                if (type === 'Asteroid') {
+                    let rad = parseInt(document.getElementById('asteroid-radius').value);
+                    planetsArray.push({ x: mouse.x, y: mouse.y, radius: rad, mass: rad * 1.5, color: '#554d4b', isAsteroid: true, isCapturedBySingularity: false });
+                } else {
+                    let p = planetProfiles[type];
+                    planetsArray.push({ x: mouse.x, y: mouse.y, radius: p.radius, mass: p.mass, color: p.color, name: type, isCapturedBySingularity: false });
+                }
+                return;
+            }
+
+            mouse.isDown = true;
+            interactiveTimer = 0;
+            whirlpoolPickedParticles.clear();
+
+            if (whirlpoolMode) {
+                particleArray.forEach(p => {
+                    let dx = p.x - mouse.x, dy = p.y - mouse.y;
+                    if (Math.sqrt(dx*dx + dy*dy) < mouse.radius) {
+                        whirlpoolPickedParticles.add(p);
+                    }
+                });
+            }
+
+            if (sprayMode) {
+                for (let i = 0; i < 15; i++) particleArray.push(new Particle(mouse.x, mouse.y));
+            }
+        });
+
+        window.addEventListener('mouseup', () => { 
+            mouse.isDown = false; 
+            whirlpoolPickedParticles.clear();
+        });
+
+        const planetProfiles = {
+            Mercury: { mass: 12, radius: 8, color: '#888888' }, Venus: { mass: 28, radius: 14, color: '#e3bb76' },
+            Earth: { mass: 35, radius: 16, color: '#2b82c9' }, Mars: { mass: 20, radius: 11, color: '#c1440e' },
+            Jupiter: { mass: 120, radius: 38, color: '#b07f35' }, Saturn: { mass: 90, radius: 32, color: '#ead2ac' },
+            Uranus: { mass: 55, radius: 22, color: '#d1e7e7' }, Neptune: { mass: 60, radius: 24, color: '#274687' }, Pluto: { mass: 8, radius: 6, color: '#7b6d61' }
+        };
+
+        function startBlackHoleSequence() { bhEventState = "waiting_placement"; overlay.innerText = "Click onto canvas to drop Black Hole!"; overlay.style.display = "block"; }
+
+        function animate() {
+            ctx.fillStyle = neonTrails ? 'rgba(5, 5, 10, 0.08)' : 'rgba(5, 5, 10, 0.2)'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (audioMode) {
+                audioTimer += 0.15;
+                audioIntensity = (Math.sin(audioTimer) + 1) / 2 * 0.4 + Math.random() * 0.1;
+            }
+
+            if (mouse.isDown && orbitMode && bhEventState === "inactive") {
+                interactiveTimer++;
+                if (interactiveTimer === 60) { 
+                    particleArray.forEach(p => {
+                        let dx = p.x - mouse.x, dy = p.y - mouse.y;
+                        if (Math.sqrt(dx*dx + dy*dy) < mouse.radius) {
+                            let angle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.5;
+                            let speed = Math.random() * 9 + 6;
+                            p.vx = Math.cos(angle) * speed; p.vy = Math.sin(angle) * speed;
+                        }
+                    });
+                }
+            }
+
+            ctx.save();
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            let zoomMod = (audioMode) ? currentZoom * (1 + audioIntensity * 0.12) : currentZoom;
+            ctx.scale(zoomMod, zoomMod);
+            ctx.translate(-canvas.width / 2, -canvas.height / 2);
+
+            let showWind = document.getElementById('show-wind').checked;
+            if (showWind) {
+                windVectors.forEach(v => {
+                    ctx.beginPath(); ctx.moveTo(v.x, v.y); ctx.lineTo(v.x + v.vx*4, v.y + v.vy*4);
+                    ctx.strokeStyle = 'rgba(168, 85, 247, 0.45)'; ctx.lineWidth = 2; ctx.stroke();
+                });
+            }
+
+            if (portals.length > 0) {
+                portals.forEach((p, idx) => {
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, Math.PI*2);
+                    ctx.strokeStyle = idx === 0 ? '#00ffff' : '#ff00ff'; ctx.lineWidth = 3; ctx.stroke();
+                });
+            }
+
+            for (let i = planetsArray.length - 1; i >= 0; i--) {
+                let p = planetsArray[i];
+                if (bhEventState === "active") {
+                    let dx = bhX - p.x, dy = bhY - p.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy) || 1;
+                    
+                    if (p.isCapturedBySingularity) {
+                        let severity = Math.min(45, (bhTimer / 300) * 40);
+                        let globalX = Math.sin(bhTimer * 0.45) * (severity * 0.4);
+                        let globalY = Math.cos(bhTimer * 0.45) * (severity * 0.4);
+                        p.x = bhX + globalX + (Math.random() - 0.5) * (severity * 0.4);
+                        p.y = bhY + globalY + (Math.random() - 0.5) * (severity * 0.4);
+                    } else {
+                        p.x += (dx / dist) * ((bhTimer / 1800) * 2.5);
+                        p.y += (dy / dist) * ((bhTimer / 1800) * 2.5);
+                        if (dist < bhRadius) {
+                            p.isCapturedBySingularity = true;
+                        }
+                    }
+                }
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fillStyle = p.color; ctx.fill();
+                if(!p.isAsteroid) { ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.font = "9px sans-serif"; ctx.fillText(p.name, p.x - 15, p.y - p.radius - 4); }
+            }
+
+            if (bhEventState === "active" || bhEventState === "inactive") {
+                bhTimer++;
+            }
+
+            if (bhEventState === "active") {
+                if (bhRadius < 65) bhRadius += 0.22; 
+                ctx.beginPath(); ctx.arc(bhX, bhY, bhRadius, 0, Math.PI * 2);
+                ctx.fillStyle = '#000000'; ctx.shadowColor = '#ff00ff'; ctx.shadowBlur = 35; ctx.fill(); ctx.shadowBlur = 0;
+                
+                if (bhTimer >= 300) { 
+                    bhEventState = "inactive";
+                    lastDetonationTime = bhTimer; 
+                    
+                    particleArray.forEach(p => { 
+                        if (p.isCapturedBySingularity) {
+                            let angle = Math.random() * Math.PI * 2;
+                            let force = Math.random() * 14 + 8;
+                            p.vx = Math.cos(angle) * force;
+                            p.vy = Math.sin(angle) * force;
+                            p.isCapturedBySingularity = false;
+                            p.whiteFlashActive = true; 
+                            p.displayColor = '#ffffff'; 
+                        } else {
+                            p.vx *= 10; p.vy *= 10;
+                        }
+                    }); 
+
+                    planetsArray.forEach(p => {
+                        if (p.isCapturedBySingularity) {
+                            let angle = Math.random() * Math.PI * 2;
+                            let force = Math.random() * 8 + 4;
+                            p.x += Math.cos(angle) * 15;
+                            p.y += Math.sin(angle) * 15;
+                            p.isCapturedBySingularity = false;
+                        }
+                    });
+
+                    bhX = null; bhY = null; 
+                }
+            }
+
+            if (whirlpoolMode && mouse.isDown && mouse.x !== null && !sprayMode && !document.getElementById('mode-wind').classList.contains('active') && !document.getElementById('mode-portal').classList.contains('active') && !document.getElementById('draw-items').checked && bhEventState === "inactive") {
+                ctx.beginPath(); ctx.arc(mouse.x, mouse.y, mouse.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(0, 255, 170, 0.12)'; ctx.lineWidth = 1; ctx.stroke();
+            }
+
+            for (let i = 0; i < particleArray.length; i++) {
+                particleArray[i].update(); 
+                particleArray[i].draw();
+            }
+
+            ctx.restore();
+            requestAnimationFrame(animate);
+        }
+
+        initColorMenu();
+        resizeCanvas();
+        animate();
+    </script>
+</body></html>
